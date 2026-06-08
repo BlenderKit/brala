@@ -1,0 +1,22 @@
+# Built binary
+/brala
+
+# Benchmark data
+brala_bench_*.json
+
+# Go build / test artifacts
+*.exe
+*.test
+*.out
+*.prof
+coverage.*
+
+# Go workspace
+go.work
+go.work.sum
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

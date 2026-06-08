@@ -1,0 +1,101 @@
+{
+  "asset_count": 3,
+  "file_count": 3,
+  "assets": [
+    {
+      "name": "Cube",
+      "id_type": "OBJECT",
+      "files": [
+        "models/cube.blend"
+      ],
+      "thumbnail": {
+        "url": "models/cube_thumbnails/Object/cube.webp",
+        "hash": "SHA256:adffd8a1a2eb269b957f37f87e1b942ccc01601f7b182ff9cd367418da234eed"
+      },
+      "meta": {
+        "properties": [
+          {
+            "name": "dimensions",
+            "type": "IDP_ARRAY",
+            "value": [
+              2.0,
+              2.0,
+              2.0
+            ],
+            "itemtype": "IDP_FLOAT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Torus",
+      "id_type": "OBJECT",
+      "files": [
+        "models/donut.blend"
+      ],
+      "thumbnail": {
+        "url": "models/donut_thumbnails/Object/torus.webp",
+        "hash": "SHA256:50b51e631a92334d83b0cef3f02aa08bd4d82864edbb16f73dfe31a2b538f65f"
+      },
+      "meta": {
+        "properties": [
+          {
+            "name": "dimensions",
+            "type": "IDP_ARRAY",
+            "value": [
+              2.5,
+              2.5,
+              0.5
+            ],
+            "itemtype": "IDP_FLOAT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sphere",
+      "id_type": "OBJECT",
+      "files": [
+        "models/sphere.blend"
+      ],
+      "thumbnail": {
+        "url": "models/sphere_thumbnails/Object/sphere.webp",
+        "hash": "SHA256:94610541e63059c0ba74130a13bfa5bac57f353a1dcbfe566bd0a8e58963c326"
+      },
+      "meta": {
+        "properties": [
+          {
+            "name": "dimensions",
+            "type": "IDP_ARRAY",
+            "value": [
+              1.9999988079071045,
+              1.9999992847442627,
+              2.0
+            ],
+            "itemtype": "IDP_FLOAT"
+          }
+        ]
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "models/cube.blend",
+      "size_in_bytes": 99669,
+      "hash": "SHA256:566baeba27c04ce948478e2a37761b9d4cbb22645a59129a8b35893aacf69973",
+      "blender_version": "5.2.29"
+    },
+    {
+      "path": "models/donut.blend",
+      "size_in_bytes": 121774,
+      "hash": "SHA256:d27f7b71f5c81d5f3e540bb0d0cb00bec989edf2af3f6ce3e9af570e71b37dd9",
+      "blender_version": "5.2.29"
+    },
+    {
+      "path": "models/sphere.blend",
+      "size_in_bytes": 121626,
+      "hash": "SHA256:ea699a0728cb052c242694d25761512e2ec61ad9cb0a8cbe28128f7facbf26da",
+      "blender_version": "5.2.29"
+    }
+  ]
+}
