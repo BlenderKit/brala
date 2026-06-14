@@ -41,10 +41,18 @@ type Page struct {
 }
 
 type Asset struct {
-	Name      string     `json:"name"`
-	IDType    string     `json:"id_type"`
-	Files     []string   `json:"files"`
-	Thumbnail *Thumbnail `json:"thumbnail,omitempty"`
+	Name       string      `json:"name"`
+	IDType     string      `json:"id_type"`
+	Files      []string    `json:"files"`
+	BlVersions *BlVersions `json:"bl_versions"`
+	Thumbnail  *Thumbnail  `json:"thumbnail,omitempty"`
+}
+
+// BlVersions is the half-open range of Blender versions an asset is shown in:
+// Blender displays it when min <= blender < until. Both are "X.Y" strings.
+type BlVersions struct {
+	Min   string `json:"min"`
+	Until string `json:"until,omitempty"`
 }
 
 type Thumbnail struct {

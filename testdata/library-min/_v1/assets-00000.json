@@ -8,6 +8,9 @@
       "files": [
         "models/cube.blend"
       ],
+      "bl_versions": {
+        "min": "5.2"
+      },
       "thumbnail": {
         "url": "models/cube_thumbnails/Object/cube.webp",
         "hash": "SHA256:adffd8a1a2eb269b957f37f87e1b942ccc01601f7b182ff9cd367418da234eed"
@@ -33,6 +36,9 @@
       "files": [
         "models/donut.blend"
       ],
+      "bl_versions": {
+        "min": "5.2"
+      },
       "thumbnail": {
         "url": "models/donut_thumbnails/Object/torus.webp",
         "hash": "SHA256:50b51e631a92334d83b0cef3f02aa08bd4d82864edbb16f73dfe31a2b538f65f"
@@ -58,6 +64,9 @@
       "files": [
         "models/sphere.blend"
       ],
+      "bl_versions": {
+        "min": "5.2"
+      },
       "thumbnail": {
         "url": "models/sphere_thumbnails/Object/sphere.webp",
         "hash": "SHA256:94610541e63059c0ba74130a13bfa5bac57f353a1dcbfe566bd0a8e58963c326"

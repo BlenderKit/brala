@@ -36,6 +36,26 @@ func VerifyHash(actualHex, expected, where string) error {
 	return nil
 }
 
+// validateBlenderVersion checks that a value is in "X.Y" notation, matching
+// Blender's blender_version_from_string parser.
+func validateBlenderVersion(value, where string) error {
+	major, minor, ok := strings.Cut(value, ".")
+	if !ok {
+		return fmt.Errorf("%s must be in X.Y notation, got %q", where, value)
+	}
+	for _, part := range [2]string{major, minor} {
+		if part == "" {
+			return fmt.Errorf("%s must be in X.Y notation, got %q", where, value)
+		}
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				return fmt.Errorf("%s must be in X.Y notation, got %q", where, value)
+			}
+		}
+	}
+	return nil
+}
+
 func ValidateMeta(m *Meta) error {
 	if m.Name == "" {
 		return fmt.Errorf("meta.name must be a non-empty string")
@@ -130,6 +150,20 @@ func ValidatePage(p *Page, where string) error {
 			}
 			if _, ok := filePaths[ref]; !ok {
 				return fmt.Errorf("%s.files[%d] references unknown path: %s", w, j, ref)
+			}
+		}
+		if a.BlVersions == nil {
+			return fmt.Errorf("%s.bl_versions is required", w)
+		}
+		if a.BlVersions.Min == "" {
+			return fmt.Errorf("%s.bl_versions.min must be non-empty", w)
+		}
+		if err := validateBlenderVersion(a.BlVersions.Min, w+".bl_versions.min"); err != nil {
+			return err
+		}
+		if a.BlVersions.Until != "" {
+			if err := validateBlenderVersion(a.BlVersions.Until, w+".bl_versions.until"); err != nil {
+				return err
 			}
 		}
 		if a.Thumbnail != nil {

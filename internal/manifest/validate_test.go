@@ -161,10 +161,11 @@ func TestValidatePage(t *testing.T) {
 			},
 			Assets: []Asset{
 				{
-					Name:      "Cube",
-					IDType:    "OBJECT",
-					Files:     []string{"models/cube.blend"},
-					Thumbnail: &Thumbnail{URL: "t.webp", Hash: goodHash()},
+					Name:       "Cube",
+					IDType:     "OBJECT",
+					Files:      []string{"models/cube.blend"},
+					BlVersions: &BlVersions{Min: "5.2"},
+					Thumbnail:  &Thumbnail{URL: "t.webp", Hash: goodHash()},
 				},
 			},
 		}
@@ -190,6 +191,11 @@ func TestValidatePage(t *testing.T) {
 		{"asset references unknown path", func(p *Page) { p.Assets[0].Files = []string{"ghost.blend"} }, "references unknown path"},
 		{"bad thumbnail hash", func(p *Page) { p.Assets[0].Thumbnail.Hash = "nope" }, "thumbnail.hash"},
 		{"empty thumbnail url", func(p *Page) { p.Assets[0].Thumbnail.URL = "" }, "thumbnail.url"},
+		{"missing bl_versions", func(p *Page) { p.Assets[0].BlVersions = nil }, "bl_versions is required"},
+		{"empty bl_versions.min", func(p *Page) { p.Assets[0].BlVersions.Min = "" }, "bl_versions.min must be non-empty"},
+		{"malformed bl_versions.min", func(p *Page) { p.Assets[0].BlVersions.Min = "5" }, "bl_versions.min must be in X.Y"},
+		{"non-numeric bl_versions.min", func(p *Page) { p.Assets[0].BlVersions.Min = "5.x" }, "bl_versions.min must be in X.Y"},
+		{"malformed bl_versions.until", func(p *Page) { p.Assets[0].BlVersions.Until = "six" }, "bl_versions.until must be in X.Y"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -223,7 +229,7 @@ func TestValidatePageNilThumbnailAllowed(t *testing.T) {
 		AssetCount: 1,
 		FileCount:  1,
 		Files:      []File{{Path: "a.blend", SizeInBytes: 1, Hash: goodHash()}},
-		Assets:     []Asset{{Name: "A", IDType: "OBJECT", Files: []string{"a.blend"}}},
+		Assets:     []Asset{{Name: "A", IDType: "OBJECT", Files: []string{"a.blend"}, BlVersions: &BlVersions{Min: "5.2"}}},
 	}
 	if err := ValidatePage(p, "page"); err != nil {
 		t.Fatalf("page with no thumbnail rejected: %v", err)
