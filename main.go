@@ -21,7 +21,11 @@ func main() {
 		if errors.Is(err, context.Canceled) {
 			os.Exit(130)
 		}
-		fmt.Fprintln(os.Stderr, err)
+		// ErrReported means the command already printed its own failure summary;
+		// exit non-zero without echoing a redundant error line.
+		if !errors.Is(err, cmd.ErrReported) {
+			fmt.Fprintln(os.Stderr, err)
+		}
 		os.Exit(1)
 	}
 }

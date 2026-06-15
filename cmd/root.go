@@ -3,6 +3,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -15,6 +16,11 @@ import (
 )
 
 const version = "0.1.0"
+
+// ErrReported signals that a command has already printed a complete, user-facing
+// failure summary. main treats it as a non-zero exit without printing it again,
+// so the summary line isn't duplicated by a redundant error message.
+var ErrReported = errors.New("brala: failures reported above")
 
 var (
 	flagTimeout   time.Duration

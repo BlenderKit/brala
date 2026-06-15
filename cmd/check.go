@@ -137,5 +137,5 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	output.Result("%d problem(s) found at %s", problems, base)
-	return fmt.Errorf("%d problem(s) found", problems)
+	return ErrReported
 }
