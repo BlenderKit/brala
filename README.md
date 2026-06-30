@@ -55,6 +55,9 @@ go install github.com/BlenderKit/brala@latest
 
 ```
 brala check <url>                    validate metadata and page structure
+brala list-files <url>               print asset file paths from the manifests
+brala list-files <url> -f url        print absolute URLs instead of paths
+brala list-files <url> -f bk_asset_uuid  print BlenderKit asset UUIDs (de-duplicated)
 brala bench <url>                    benchmark download performance
 brala bench <url> -t assets,thumbs   benchmark assets and thumbnails
 brala bench <url> -O <dir>           also dump full run data as JSON into <dir>
@@ -66,6 +69,16 @@ brala bench-view <file.json>         re-print the summary of a dumped run
 ```sh
 # Validate the chain (meta -> asset-index -> all pages), verifying hashes.
 brala check https://example.com/library/
+
+# List every asset file path declared in the manifests, one per line.
+brala list-files https://example.com/library/ > files.txt
+
+# Print absolute URLs instead of relative paths.
+brala list-files https://example.com/library/ -f url
+
+# Print de-duplicated BlenderKit asset UUIDs, comma-separated on one line
+# (handy as a CI job matrix input). BlenderKit libraries only.
+brala list-files https://example.com/library/ -f bk_asset_uuid --oneline
 
 # Benchmark 20 random thumbnails, verifying SHA-256 against the manifest.
 brala bench https://example.com/library/ -t thumbs --count=20
@@ -96,6 +109,8 @@ brala bench-view ./runs/brala_bench_example.com_library_2026-05-27_143052.json
 | `--seed N`            | random       | Make `--count` sampling reproducible.              |
 | `--checksum`          | `true`       | Verify SHA-256 of fetched items. `--checksum=false` to disable. |
 | `-O, --result-dir D`  | _unset_      | Bench only. Write a self-contained JSON dump of the run into `D` (created if missing). Filename includes host, path slug, and timestamp. Existing files are never overwritten. |
+| `-f, --format F`      | `path`       | `list-files` only. What to print per file: `path`, `url`, or `bk_asset_uuid` (BlenderKit asset UUID parsed from the path, de-duplicated). |
+| `--oneline`           | `false`      | `list-files` only. Join all entries with commas onto a single line. |
 | `--timeout DUR`       | `60s`        | Per-request timeout (e.g. `30s`, `2m`).            |
 | `--insecure`          | `false`      | Skip TLS verification.                             |
 | `--user-agent STR`    | `brala/<ver>` | Override the `User-Agent` header.                 |

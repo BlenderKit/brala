@@ -104,6 +104,9 @@ func resetFlags() {
 	flagBenchChecksum = true
 	flagBenchTargets = nil
 	flagBenchResultDir = ""
+
+	flagListFormat = formatValue{v: formatPath}
+	flagListOneline = false
 }
 
 // runCLI executes the brala root command with the given args, capturing the
