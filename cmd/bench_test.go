@@ -56,6 +56,38 @@ func TestBenchCorruptAssetPassesWithChecksumDisabled(t *testing.T) {
 	}
 }
 
+func TestBenchCheckFailsOnPageProblems(t *testing.T) {
+	// The structure checks run during setup; the benchmark itself completes,
+	// but the problems are reported and fail the exit code.
+	base := serveJSONLibrary(t, brushProblemPage(t))
+	_, stderr, err := runCLI(t, "bench", base, "-t", "manifests", "--seed=1")
+	if err == nil {
+		t.Fatalf("expected bench to fail on page with problems")
+	}
+	for _, want := range []string{
+		"6 structure problem(s)",
+		`BRUSH asset "Brush 0"`,
+		"[... and 2 more similar issues]",
+		"Benchmark: manifests",
+		"6 problem(s) during benchmark",
+	} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr missing %q:\n%s", want, stderr)
+		}
+	}
+}
+
+func TestBenchCheckDisabledSkipsValidation(t *testing.T) {
+	base := serveJSONLibrary(t, brushProblemPage(t))
+	_, stderr, err := runCLI(t, "bench", base, "-t", "manifests", "--seed=1", "--check=false")
+	if err != nil {
+		t.Fatalf("bench with --check=false should pass: %v\nstderr:\n%s", err, stderr)
+	}
+	if strings.Contains(stderr, "brush mode property") {
+		t.Errorf("stderr shows validation problems despite --check=false:\n%s", stderr)
+	}
+}
+
 func TestBenchTruncatedAssetFailsOnSize(t *testing.T) {
 	// A short body differs in size from the manifest even with checksum off.
 	base := serveLibrary(t, map[string]libMod{

@@ -19,6 +19,23 @@ func TestListFilesHappyPath(t *testing.T) {
 	}
 }
 
+func TestListFilesWarnsOnPageProblemsAndContinues(t *testing.T) {
+	base := serveJSONLibrary(t, brushProblemPage(t))
+	stdout, stderr, err := runCLI(t, "list-files", base)
+	if err != nil {
+		t.Fatalf("list-files should succeed despite validation problems: %v\nstderr:\n%s", err, stderr)
+	}
+	if stdout != "brushs/x/b.blend\n" {
+		t.Errorf("stdout = %q, want the file path", stdout)
+	}
+	if !strings.Contains(stderr, "6 validation problem(s); listing anyway") {
+		t.Errorf("stderr missing validation warning:\n%s", stderr)
+	}
+	if !strings.Contains(stderr, "[... and 2 more similar issues]") {
+		t.Errorf("stderr missing elision line:\n%s", stderr)
+	}
+}
+
 func TestListFilesURLFormat(t *testing.T) {
 	base := serveLibrary(t, nil)
 	stdout, stderr, err := runCLI(t, "list-files", base, "-f", "url")

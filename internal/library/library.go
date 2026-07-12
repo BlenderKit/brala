@@ -82,28 +82,28 @@ func FetchIndex(ctx context.Context, c *client.Client, baseURL string, m *manife
 	return &idx, res, indexURL, nil
 }
 
-// FetchPage fetches one page JSON, verifies hash against the index, parses, validates.
-func FetchPage(ctx context.Context, c *client.Client, baseURL string, ref manifest.PageRef) (*manifest.Page, *client.Result, string, error) {
+// FetchPage fetches one page JSON, verifies its hash against the index, and
+// parses it. Fetch, hash-mismatch, and JSON failures are fatal (returned as
+// err); structural findings from manifest.ValidatePage come back as problems
+// so each caller decides whether they abort or just get reported.
+func FetchPage(ctx context.Context, c *client.Client, baseURL string, ref manifest.PageRef) (*manifest.Page, *client.Result, string, []manifest.Problem, error) {
 	pageURL, err := Join(baseURL, ref.URL)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, "", nil, err
 	}
 	res, err := c.Fetch(ctx, pageURL, client.Options{WantBody: true, WantHash: true})
 	if err != nil {
-		return nil, res, pageURL, err
+		return nil, res, pageURL, nil, err
 	}
 	where := fmt.Sprintf("pages (%s)", ref.URL)
 	if err := manifest.VerifyHash(res.Digest, ref.Hash, where); err != nil {
-		return nil, res, pageURL, err
+		return nil, res, pageURL, nil, err
 	}
 	var page manifest.Page
 	if err := json.Unmarshal(res.Bytes, &page); err != nil {
-		return nil, res, pageURL, fmt.Errorf("%s: invalid JSON: %w", where, err)
+		return nil, res, pageURL, nil, fmt.Errorf("%s: invalid JSON: %w", where, err)
 	}
-	if err := manifest.ValidatePage(&page, where); err != nil {
-		return &page, res, pageURL, err
-	}
-	return &page, res, pageURL, nil
+	return &page, res, pageURL, manifest.ValidatePage(&page, where), nil
 }
 
 // AllFiles returns every file across the given pages.

@@ -105,9 +105,13 @@ func collectFilePaths(ctx context.Context, c *client.Client, base string) ([]str
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		page, _, _, err := library.FetchPage(ctx, c, base, ref)
+		page, _, _, probs, err := library.FetchPage(ctx, c, base, ref)
 		if err != nil {
 			return nil, reportManifestErr(ctx, err)
+		}
+		if len(probs) > 0 {
+			output.Warn("%s: %d validation problem(s); listing anyway (see `brala check`)", ref.URL, len(probs))
+			reportProblems(probs, output.Warn)
 		}
 		for _, f := range page.Files {
 			paths = append(paths, f.Path)

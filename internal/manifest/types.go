@@ -45,7 +45,23 @@ type Asset struct {
 	IDType     string      `json:"id_type"`
 	Files      []string    `json:"files"`
 	BlVersions *BlVersions `json:"bl_versions"`
+	Meta       *AssetMeta  `json:"meta,omitempty"`
 	Thumbnail  *Thumbnail  `json:"thumbnail,omitempty"`
+}
+
+// AssetMeta is the subset of the per-asset "meta" dictionary that brala
+// validates. Blender copies "properties" into the asset's ID-properties,
+// which asset-shelf filters read (e.g. the brush selectors' mode flags).
+type AssetMeta struct {
+	Properties []IDProperty `json:"properties,omitempty"`
+}
+
+// IDProperty is one serialized ID-property from meta.properties. Value stays
+// raw because its JSON type depends on Type (IDP_BOOL, IDP_INT, ...).
+type IDProperty struct {
+	Name  string          `json:"name"`
+	Type  string          `json:"type"`
+	Value json.RawMessage `json:"value"`
 }
 
 // BlVersions is the half-open range of Blender versions an asset is shown in:

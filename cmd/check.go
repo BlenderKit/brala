@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BlenderKit/brala/internal/library"
+	"github.com/BlenderKit/brala/internal/manifest"
 	"github.com/BlenderKit/brala/internal/output"
 )
 
@@ -76,12 +77,13 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	output.Step("3. Fetch and verify pages")
 	var totalAssets, totalFiles int
 	var totalBytes int64
+	var pageProblems []manifest.Problem
 	pageErrors := 0
 	for _, ref := range idx.Pages {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		page, res, _, err := library.FetchPage(ctx, c, base, ref)
+		page, res, _, probs, err := library.FetchPage(ctx, c, base, ref)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return ctxErr
@@ -95,17 +97,27 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		if res.HasRedirect() {
 			output.Info("redirected to: %s", res.URL)
 		}
-		output.OK("%s: structure valid (assets=%d, files=%d)",
-			ref.URL, page.AssetCount, page.FileCount)
-		totalAssets += page.AssetCount
-		totalFiles += page.FileCount
+		if len(probs) == 0 {
+			output.OK("%s: structure valid (assets=%d, files=%d)",
+				ref.URL, len(page.Assets), len(page.Files))
+		} else {
+			output.Fail("%s: %d structure problem(s)", ref.URL, len(probs))
+			pageProblems = append(pageProblems, probs...)
+		}
+		totalAssets += len(page.Assets)
+		totalFiles += len(page.Files)
 		for _, f := range page.Files {
 			totalBytes += f.SizeInBytes
 		}
 	}
+	if len(pageProblems) > 0 {
+		reportProblems(pageProblems, output.Fail)
+		problems += len(pageProblems)
+	}
 
-	// Cross-checks are meaningful only when every page was fetched and validated;
+	// Cross-checks are meaningful only when every page was fetched hash-clean;
 	// otherwise the sums are partial and would create cascading, misleading errors.
+	// Structural problems don't skip them: those pages still parsed fully.
 	if pageErrors > 0 {
 		output.Warn("skipping aggregate cross-checks because %d page(s) failed", pageErrors)
 	} else {
@@ -133,9 +145,9 @@ func runCheck(cmd *cobra.Command, args []string) error {
 	output.Result("# Remote Asset Library: %s", base)
 	output.Result("")
 	if problems == 0 {
-		output.Result("library at %s is valid", base)
+		output.ResultOK("library at %s is valid", base)
 		return nil
 	}
-	output.Result("%d problem(s) found at %s", problems, base)
+	output.ResultFail("%d problem(s) found at %s", problems, base)
 	return ErrReported
 }

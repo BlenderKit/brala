@@ -45,6 +45,7 @@ type benchDumpFlags struct {
 	Count       int     `json:"count"`
 	Concurrency int     `json:"concurrency"`
 	Checksum    bool    `json:"checksum"`
+	Check       bool    `json:"check"`
 	TimeoutMs   float64 `json:"timeout_ms"`
 	Insecure    bool    `json:"insecure,omitempty"`
 	UserAgent   string  `json:"user_agent"`
@@ -125,6 +126,7 @@ func buildBenchDump(cfg benchConfig, rawURL, base string, started time.Time, sec
 			Count:       cfg.count,
 			Concurrency: cfg.concurrency,
 			Checksum:    cfg.checksum,
+			Check:       cfg.check,
 			TimeoutMs:   ms(cfg.timeout),
 			Insecure:    cfg.insecure,
 			UserAgent:   cfg.userAgent,

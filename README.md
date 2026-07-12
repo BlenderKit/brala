@@ -86,6 +86,9 @@ brala bench https://example.com/library/ -t thumbs --count=20
 # Benchmark 5 asset files without hash verification (faster CPU-wise).
 brala bench https://example.com/library/ -t assets --count=5 --checksum=false
 
+# Benchmark a library that doesn't (yet) pass `brala check`.
+brala bench https://example.com/library/ --check=false
+
 # Benchmark everything, with a deterministic sample.
 brala bench https://example.com/library/ --seed=42
 
@@ -108,6 +111,7 @@ brala bench-view ./runs/brala_bench_example.com_library_2026-05-27_143052.json
 | `--concurrency N`     | `1`          | Parallel workers. Sequential gives the cleanest timings. |
 | `--seed N`            | random       | Make `--count` sampling reproducible.              |
 | `--checksum`          | `true`       | Verify SHA-256 of fetched items. `--checksum=false` to disable. |
+| `--check`             | `true`       | Bench only. Validate library structure like `brala check` (bench is a check superset). `--check=false` to disable. |
 | `-O, --result-dir D`  | _unset_      | Bench only. Write a self-contained JSON dump of the run into `D` (created if missing). Filename includes host, path slug, and timestamp. Existing files are never overwritten. |
 | `-f, --format F`      | `path`       | `list-files` only. What to print per file: `path`, `url`, or `bk_asset_uuid` (BlenderKit asset UUID parsed from the path, de-duplicated). |
 | `--oneline`           | `false`      | `list-files` only. Join all entries with commas onto a single line. |

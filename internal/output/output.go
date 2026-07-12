@@ -175,6 +175,18 @@ func Result(format string, args ...any) {
 	fmt.Fprintf(outW, format+"\n", args...)
 }
 
+// ResultOK prints a green ✓ verdict line to the result (stdout) channel,
+// matching the look of OK on the log channel.
+func ResultOK(format string, args ...any) {
+	fmt.Fprintf(outW, "%s %s\n", paint(colorOut, codeGreen, markerOK), fmt.Sprintf(format, args...))
+}
+
+// ResultFail prints a red ✗ verdict line to the result (stdout) channel,
+// matching the look of Fail on the log channel.
+func ResultFail(format string, args ...any) {
+	fmt.Fprintf(outW, "%s %s\n", paint(colorOut, codeRed, markerFail), fmt.Sprintf(format, args...))
+}
+
 // LogBlank writes a single blank line to the log (stderr) channel,
 // unconditional of verbosity. Useful to visually separate progress
 // from the stdout summary that follows.

@@ -3,11 +3,16 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/BlenderKit/brala/internal/manifest"
 	"github.com/BlenderKit/brala/internal/output"
 )
 
@@ -88,6 +93,79 @@ func serveLibrary(t *testing.T, mods map[string]libMod) string {
 	return srv.URL + "/"
 }
 
+// serveJSONLibrary serves an in-memory single-page library built around the
+// given page JSON. The asset-index and meta are generated with matching
+// hashes and aggregate counts, so only the page content itself can be at
+// fault — handy for testing structural validation end-to-end.
+func serveJSONLibrary(t *testing.T, page []byte) string {
+	t.Helper()
+	hash := func(b []byte) string {
+		sum := sha256.Sum256(b)
+		return "SHA256:" + hex.EncodeToString(sum[:])
+	}
+	var p manifest.Page
+	if err := json.Unmarshal(page, &p); err != nil {
+		t.Fatalf("serveJSONLibrary: bad page JSON: %v", err)
+	}
+	var size int64
+	for _, f := range p.Files {
+		size += f.SizeInBytes
+	}
+	index := fmt.Sprintf(
+		`{"schema_version":"1.0.0","asset_size_bytes":%d,"asset_count":%d,"file_count":%d,"pages":[{"url":"_v1/assets-00000.json","hash":%q}]}`,
+		size, len(p.Assets), len(p.Files), hash(page))
+	meta := fmt.Sprintf(
+		`{"api_versions":{"v1":{"url":"_v1/asset-index.json","hash":%q}},"name":"Generated Lib","contact":{"name":"n","url":"https://e","email":"e@e"}}`,
+		hash([]byte(index)))
+
+	mux := http.NewServeMux()
+	serve := func(path string, body []byte) {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(body)
+		})
+	}
+	serve(pathMeta, []byte(meta))
+	serve(pathIndex, []byte(index))
+	serve(pathPage, page)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv.URL + "/"
+}
+
+// brushProblemPage builds a page with five BRUSH assets missing their mode
+// property (indices 0-4) and one OBJECT asset missing bl_versions (index 5):
+// six problems across two kinds, exercising grouping and elision.
+func brushProblemPage(t *testing.T) []byte {
+	t.Helper()
+	const fileHash = "SHA256:0b169bed32cd0d28a93151c0377e0729e0f8246639828f6fe60d00db49161421"
+	page := manifest.Page{
+		AssetCount: 6,
+		FileCount:  1,
+		Files: []manifest.File{
+			{Path: "brushs/x/b.blend", SizeInBytes: 10, Hash: fileHash, BlenderVersion: "2.92.0"},
+		},
+	}
+	for i := range 5 {
+		page.Assets = append(page.Assets, manifest.Asset{
+			Name:       fmt.Sprintf("Brush %d", i),
+			IDType:     "BRUSH",
+			Files:      []string{"brushs/x/b.blend"},
+			BlVersions: &manifest.BlVersions{Min: "5.2"},
+		})
+	}
+	page.Assets = append(page.Assets, manifest.Asset{
+		Name:   "Cube",
+		IDType: "OBJECT",
+		Files:  []string{"brushs/x/b.blend"},
+	})
+	body, err := json.Marshal(page)
+	if err != nil {
+		t.Fatalf("marshal page: %v", err)
+	}
+	return body
+}
+
 // resetFlags restores every cobra-bound package flag to its init default so a
 // command can be executed repeatedly in one test binary without state leaking
 // between runs.
@@ -102,6 +180,7 @@ func resetFlags() {
 	flagBenchConcurrency = 1
 	flagBenchSeed = 0
 	flagBenchChecksum = true
+	flagBenchCheck = true
 	flagBenchTargets = nil
 	flagBenchResultDir = ""
 

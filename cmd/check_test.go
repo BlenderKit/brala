@@ -11,8 +11,8 @@ func TestCheckHappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("check failed: %v\nstderr:\n%s", err, stderr)
 	}
-	if !strings.Contains(stdout, "is valid") {
-		t.Errorf("stdout missing validity line:\n%s", stdout)
+	if !strings.Contains(stdout, "✓ library at "+base+" is valid") {
+		t.Errorf("stdout missing marked validity line:\n%s", stdout)
 	}
 	// Spot-check progress on the log channel and the aggregate cross-checks.
 	for _, want := range []string{
@@ -94,6 +94,38 @@ func TestCheckFollowsIndexRedirect(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "is valid") {
 		t.Errorf("stdout missing validity line:\n%s", stdout)
+	}
+}
+
+func TestCheckReportsAllProblemsGrouped(t *testing.T) {
+	base := serveJSONLibrary(t, brushProblemPage(t))
+	stdout, stderr, err := runCLI(t, "check", base)
+	if err == nil {
+		t.Fatalf("expected check to fail on page with problems")
+	}
+	// Brush problems: three examples, then the rest elided. The other kind
+	// (bl_versions) must still be shown in full despite the elision.
+	for _, want := range []string{
+		"6 structure problem(s)",
+		`BRUSH asset "Brush 0"`,
+		`BRUSH asset "Brush 1"`,
+		`BRUSH asset "Brush 2"`,
+		"[... and 2 more similar issues]",
+		"assets[5].bl_versions is required",
+	} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr missing %q:\n%s", want, stderr)
+		}
+	}
+	if strings.Contains(stderr, `"Brush 3"`) || strings.Contains(stderr, `"Brush 4"`) {
+		t.Errorf("stderr shows elided brush problems:\n%s", stderr)
+	}
+	// Aggregate cross-checks still run: the page parsed fully.
+	if !strings.Contains(stderr, "asset_count aggregate matches (6)") {
+		t.Errorf("stderr missing aggregate cross-check:\n%s", stderr)
+	}
+	if !strings.Contains(stdout, "✗ 6 problem(s) found") {
+		t.Errorf("stdout missing marked problem count:\n%s", stdout)
 	}
 }
 

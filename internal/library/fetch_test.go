@@ -50,9 +50,12 @@ func TestFetchChainSuccess(t *testing.T) {
 	if len(idx.Pages) != 1 {
 		t.Fatalf("pages = %d, want 1", len(idx.Pages))
 	}
-	page, _, _, err := FetchPage(ctx, c, base, idx.Pages[0])
+	page, _, _, probs, err := FetchPage(ctx, c, base, idx.Pages[0])
 	if err != nil {
 		t.Fatalf("FetchPage: %v", err)
+	}
+	if len(probs) != 0 {
+		t.Errorf("FetchPage problems = %v, want none", probs)
 	}
 	if len(page.Assets) != 3 || len(page.Files) != 3 {
 		t.Errorf("page assets/files = %d/%d, want 3/3", len(page.Assets), len(page.Files))

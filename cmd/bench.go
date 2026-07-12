@@ -24,6 +24,7 @@ var (
 	flagBenchConcurrency int
 	flagBenchSeed        int64
 	flagBenchChecksum    bool
+	flagBenchCheck       bool
 	flagBenchTargets     []string
 	flagBenchResultDir   string
 )
@@ -52,6 +53,7 @@ func init() {
 	pf.IntVar(&flagBenchConcurrency, "concurrency", 1, "parallel workers (1 = sequential, recommended for clean per-item timing)")
 	pf.Int64Var(&flagBenchSeed, "seed", 0, "random seed for sampling (0 = use current time)")
 	pf.BoolVar(&flagBenchChecksum, "checksum", true, "verify SHA-256 against declared hashes (use --checksum=false to skip)")
+	pf.BoolVar(&flagBenchCheck, "check", true, "validate library structure like `brala check` (use --check=false to skip)")
 	pf.StringVarP(&flagBenchResultDir, "result-dir", "O", "",
 		"if set, write a self-contained JSON dump of the run into this directory ('.' for current dir; created if missing)")
 
@@ -68,6 +70,7 @@ type benchConfig struct {
 	concurrency int   // parallel workers (effective minimum 1)
 	seed        int64 // resolved sampling seed (never 0; runBench fills in a time-based one)
 	checksum    bool  // verify SHA-256 against declared hashes
+	check       bool  // validate library structure like `brala check`
 
 	// Recorded into the JSON dump so a run is self-describing.
 	resultDir string
@@ -153,6 +156,7 @@ func runBench(cmd *cobra.Command, args []string) error {
 		concurrency: flagBenchConcurrency,
 		seed:        seed,
 		checksum:    flagBenchChecksum,
+		check:       flagBenchCheck,
 		resultDir:   flagBenchResultDir,
 		timeout:     flagTimeout,
 		insecure:    flagInsecure,
@@ -168,7 +172,7 @@ func runBench(cmd *cobra.Command, args []string) error {
 	// Load + validate the full chain (untimed, always verifies hashes). This
 	// yields the manifest benchItems plus the parsed pages every target needs;
 	// manifestItems is only benchmarked when "manifests" is a target.
-	manifestItems, pages, err := collectManifestItems(ctx, c, base)
+	manifestItems, pages, checkProblems, err := collectManifestItems(ctx, c, base, cfg.check)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
@@ -245,12 +249,16 @@ func runBench(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	totalErr := 0
+	totalErr := checkProblems
 	for _, s := range sections {
 		totalErr += s.Failed
 	}
 	if totalErr > 0 {
-		return fmt.Errorf("%d problem(s) during benchmark", totalErr)
+		// Blank separator plus a red ✗ line so the verdict doesn't drown in the
+		// summary block; ErrReported keeps main from echoing a plain duplicate.
+		output.LogBlank()
+		output.Fail("%d problem(s) during benchmark", totalErr)
+		return ErrReported
 	}
 	return nil
 }
@@ -259,15 +267,17 @@ func runBench(cmd *cobra.Command, args []string) error {
 // pages, untimed, always verifying hashes) via the shared library helpers, and
 // returns the manifest benchItems — each carrying its declared hash so the timed
 // bench run can re-verify — plus the parsed pages so callers can build
-// asset/thumb items.
-func collectManifestItems(ctx context.Context, c *client.Client, base string) ([]benchItem, []manifest.Page, error) {
+// asset/thumb items. With check enabled it also reports structure problems and
+// index aggregate mismatches (the `brala check` rules) and returns their count;
+// they don't abort the run but do fail the exit code.
+func collectManifestItems(ctx context.Context, c *client.Client, base string, check bool) ([]benchItem, []manifest.Page, int, error) {
 	meta, _, metaURL, err := library.FetchMeta(ctx, c, base)
 	if err != nil {
-		return nil, nil, fmt.Errorf("setup: %w", err)
+		return nil, nil, 0, fmt.Errorf("setup: %w", err)
 	}
 	idx, _, indexURL, err := library.FetchIndex(ctx, c, base, meta)
 	if err != nil {
-		return nil, nil, fmt.Errorf("setup: %w", err)
+		return nil, nil, 0, fmt.Errorf("setup: %w", err)
 	}
 
 	v1 := meta.APIVersions["v1"]
@@ -276,25 +286,35 @@ func collectManifestItems(ctx context.Context, c *client.Client, base string) ([
 		{Kind: "manifest", Label: v1.URL, URL: indexURL, ExpectedHash: v1.Hash},
 	}
 
+	var pageProblems []manifest.Problem
 	pages := make([]manifest.Page, 0, len(idx.Pages))
 	for _, ref := range idx.Pages {
 		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+			return nil, nil, 0, err
 		}
-		page, _, pageURL, err := library.FetchPage(ctx, c, base, ref)
+		page, _, pageURL, probs, err := library.FetchPage(ctx, c, base, ref)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
-				return nil, nil, ctxErr
+				return nil, nil, 0, ctxErr
 			}
-			return nil, nil, fmt.Errorf("setup page %s: %w", ref.URL, err)
+			return nil, nil, 0, fmt.Errorf("setup page %s: %w", ref.URL, err)
+		}
+		if check && len(probs) > 0 {
+			output.Fail("%s: %d structure problem(s)", ref.URL, len(probs))
+			pageProblems = append(pageProblems, probs...)
 		}
 		items = append(items, benchItem{
 			Kind: "manifest", Label: ref.URL, URL: pageURL, ExpectedHash: ref.Hash,
 		})
 		pages = append(pages, *page)
 	}
-
-	return items, pages, nil
+	if !check {
+		return items, pages, 0, nil
+	}
+	reportProblems(pageProblems, output.Fail)
+	aggProblems := indexAggregateProblems(idx, pages)
+	reportProblems(aggProblems, output.Fail)
+	return items, pages, len(pageProblems) + len(aggProblems), nil
 }
 
 func buildThumbItems(base string, pages []manifest.Page) []benchItem {

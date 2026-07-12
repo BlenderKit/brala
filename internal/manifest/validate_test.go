@@ -1,6 +1,7 @@
 package manifest
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -171,8 +172,8 @@ func TestValidatePage(t *testing.T) {
 		}
 	}
 
-	if err := ValidatePage(valid(), "page"); err != nil {
-		t.Fatalf("valid page rejected: %v", err)
+	if probs := ValidatePage(valid(), "page"); len(probs) != 0 {
+		t.Fatalf("valid page rejected: %v", probs)
 	}
 
 	tests := []struct {
@@ -201,11 +202,155 @@ func TestValidatePage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p := valid()
 			tt.mutate(p)
-			err := ValidatePage(p, "page")
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("err = %v, want containing %q", err, tt.wantErr)
+			probs := ValidatePage(p, "page")
+			if !problemsContain(probs, tt.wantErr) {
+				t.Fatalf("problems = %v, want one containing %q", probs, tt.wantErr)
 			}
 		})
+	}
+}
+
+// problemsContain reports whether any problem message contains substr.
+func problemsContain(probs []Problem, substr string) bool {
+	for _, p := range probs {
+		if strings.Contains(p.Msg, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestValidatePageCollectsAllProblems(t *testing.T) {
+	// One page with independent defects in different assets: none may mask
+	// another, and each carries its own grouping kind.
+	p := &Page{
+		AssetCount: 3,
+		FileCount:  1,
+		Files: []File{
+			{Path: "a.blend", SizeInBytes: 1, Hash: goodHash()},
+		},
+		Assets: []Asset{
+			{Name: "", IDType: "OBJECT", Files: []string{"a.blend"}, BlVersions: &BlVersions{Min: "5.2"}},
+			{Name: "B", IDType: "OBJECT", Files: []string{"a.blend"}},
+			{Name: "C", IDType: "BRUSH", Files: []string{"a.blend"}, BlVersions: &BlVersions{Min: "5.2"}},
+		},
+	}
+	probs := ValidatePage(p, "page")
+	if len(probs) != 3 {
+		t.Fatalf("got %d problems, want 3: %v", len(probs), probs)
+	}
+	wantKinds := map[string]string{
+		"asset-name":          "assets[0].name",
+		"bl-versions":         "assets[1].bl_versions",
+		"brush-mode-property": "assets[2]",
+	}
+	for _, prob := range probs {
+		want, ok := wantKinds[prob.Kind]
+		if !ok {
+			t.Errorf("unexpected problem kind %q: %s", prob.Kind, prob.Msg)
+			continue
+		}
+		if !strings.Contains(prob.Msg, want) {
+			t.Errorf("kind %q message = %q, want containing %q", prob.Kind, prob.Msg, want)
+		}
+		delete(wantKinds, prob.Kind)
+	}
+	if len(wantKinds) != 0 {
+		t.Errorf("missing problem kinds: %v", wantKinds)
+	}
+}
+
+func TestValidatePageBrushModeProperty(t *testing.T) {
+	prop := func(name, typ, value string) IDProperty {
+		return IDProperty{Name: name, Type: typ, Value: json.RawMessage(value)}
+	}
+	brushPage := func(meta *AssetMeta) *Page {
+		return &Page{
+			AssetCount: 1,
+			FileCount:  1,
+			Files: []File{
+				{Path: "brushs/x/cracks.blend", SizeInBytes: 10, Hash: goodHash()},
+			},
+			Assets: []Asset{
+				{
+					Name:       "Cracks",
+					IDType:     "BRUSH",
+					Files:      []string{"brushs/x/cracks.blend"},
+					BlVersions: &BlVersions{Min: "5.2"},
+					Meta:       meta,
+				},
+			},
+		}
+	}
+
+	valid := []struct {
+		name string
+		meta *AssetMeta
+	}{
+		{"sculpt bool true", &AssetMeta{Properties: []IDProperty{
+			prop("use_paint_sculpt", "IDP_BOOL", "true"),
+		}}},
+		{"mode flag among other properties", &AssetMeta{Properties: []IDProperty{
+			prop("sculpt_brush_type", "IDP_INT", "8"),
+			prop("use_paint_sculpt", "IDP_BOOL", "true"),
+		}}},
+		{"grease pencil mode flag", &AssetMeta{Properties: []IDProperty{
+			prop("use_paint_grease_pencil", "IDP_BOOL", "true"),
+		}}},
+		// Blender's filter reads the value with Python truthiness, so a
+		// non-zero IDP_INT also makes the brush visible.
+		{"non-zero int is truthy", &AssetMeta{Properties: []IDProperty{
+			prop("use_paint_sculpt", "IDP_INT", "1"),
+		}}},
+	}
+	for _, tt := range valid {
+		t.Run("valid/"+tt.name, func(t *testing.T) {
+			if probs := ValidatePage(brushPage(tt.meta), "page"); len(probs) != 0 {
+				t.Fatalf("valid brush rejected: %v", probs)
+			}
+		})
+	}
+
+	invalid := []struct {
+		name string
+		meta *AssetMeta
+	}{
+		{"no meta", nil},
+		{"meta without properties", &AssetMeta{}},
+		{"properties without mode flag", &AssetMeta{Properties: []IDProperty{
+			prop("sculpt_brush_type", "IDP_INT", "8"),
+		}}},
+		{"mode flag false", &AssetMeta{Properties: []IDProperty{
+			prop("use_paint_sculpt", "IDP_BOOL", "false"),
+		}}},
+		{"mode flag zero int", &AssetMeta{Properties: []IDProperty{
+			prop("use_paint_sculpt", "IDP_INT", "0"),
+		}}},
+	}
+	for _, tt := range invalid {
+		t.Run("invalid/"+tt.name, func(t *testing.T) {
+			probs := ValidatePage(brushPage(tt.meta), "page")
+			if !problemsContain(probs, "no true brush mode property") {
+				t.Fatalf("problems = %v, want brush mode property problem", probs)
+			}
+			for _, p := range probs {
+				if p.Kind != "brush-mode-property" {
+					t.Errorf("unexpected problem kind %q: %s", p.Kind, p.Msg)
+				}
+			}
+		})
+	}
+}
+
+func TestValidatePageNonBrushNeedsNoMeta(t *testing.T) {
+	p := &Page{
+		AssetCount: 1,
+		FileCount:  1,
+		Files:      []File{{Path: "a.blend", SizeInBytes: 1, Hash: goodHash()}},
+		Assets:     []Asset{{Name: "A", IDType: "OBJECT", Files: []string{"a.blend"}, BlVersions: &BlVersions{Min: "5.2"}}},
+	}
+	if probs := ValidatePage(p, "page"); len(probs) != 0 {
+		t.Fatalf("OBJECT asset without meta rejected: %v", probs)
 	}
 }
 
@@ -218,9 +363,9 @@ func TestValidatePageDuplicateFilePath(t *testing.T) {
 			{Path: "dup.blend", SizeInBytes: 1, Hash: goodHash()},
 		},
 	}
-	err := ValidatePage(p, "page")
-	if err == nil || !strings.Contains(err.Error(), "duplicated") {
-		t.Fatalf("err = %v, want duplicated path error", err)
+	probs := ValidatePage(p, "page")
+	if !problemsContain(probs, "duplicated") {
+		t.Fatalf("problems = %v, want duplicated path problem", probs)
 	}
 }
 
@@ -231,7 +376,7 @@ func TestValidatePageNilThumbnailAllowed(t *testing.T) {
 		Files:      []File{{Path: "a.blend", SizeInBytes: 1, Hash: goodHash()}},
 		Assets:     []Asset{{Name: "A", IDType: "OBJECT", Files: []string{"a.blend"}, BlVersions: &BlVersions{Min: "5.2"}}},
 	}
-	if err := ValidatePage(p, "page"); err != nil {
-		t.Fatalf("page with no thumbnail rejected: %v", err)
+	if probs := ValidatePage(p, "page"); len(probs) != 0 {
+		t.Fatalf("page with no thumbnail rejected: %v", probs)
 	}
 }
