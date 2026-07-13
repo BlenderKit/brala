@@ -37,7 +37,7 @@ func runCheck(cmd *cobra.Command, args []string) error {
 
 	// 1) meta
 	output.Step("1. Fetch and validate _asset-library-meta.json")
-	meta, _, _, err := library.FetchMeta(ctx, c, base)
+	meta, metaRes, _, err := library.FetchMeta(ctx, c, base)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
@@ -46,6 +46,9 @@ func runCheck(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("meta validation failed")
 	}
 	output.OK("meta structure valid")
+	if metaRes.HasRedirect() {
+		output.Info("redirected to: %s", metaRes.URL)
+	}
 	output.Info("name: %q", meta.Name)
 	output.Info("contact: %s <%s>", meta.Contact.Name, meta.Contact.Email)
 	apiKeys := make([]string, 0, len(meta.APIVersions))

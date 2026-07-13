@@ -97,6 +97,23 @@ func TestCheckFollowsIndexRedirect(t *testing.T) {
 	}
 }
 
+func TestCheckFollowsMetaRedirect(t *testing.T) {
+	base := serveLibrary(t, map[string]libMod{
+		pathMeta: {location: pathMeta + "?__redir=1"},
+	})
+	stdout, stderr, err := runCLI(t, "check", base)
+	if err != nil {
+		t.Fatalf("check with meta redirect failed: %v\nstderr:\n%s", err, stderr)
+	}
+	if !strings.Contains(stderr, "redirected to: ") ||
+		!strings.Contains(stderr, pathMeta+"?__redir=1") {
+		t.Errorf("stderr missing meta redirect note:\n%s", stderr)
+	}
+	if !strings.Contains(stdout, "is valid") {
+		t.Errorf("stdout missing validity line:\n%s", stdout)
+	}
+}
+
 func TestCheckReportsAllProblemsGrouped(t *testing.T) {
 	base := serveJSONLibrary(t, brushProblemPage(t))
 	stdout, stderr, err := runCLI(t, "check", base)
